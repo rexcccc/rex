@@ -20,18 +20,22 @@ jobs:
         with:
           gradle-version: 9.3.0
 
-      - name: Build Fabric JAR
+      - name: Fix folder layout and build JAR
         run: |
-          if [ -f "build.gradle" ]; then
-            gradle build --no-daemon
-          else
-            cd jurassicpay && gradle build --no-daemon
+          if [ -d "java" ] && [ ! -d "src/main/java" ]; then
+            mkdir -p src/main
+            mv java src/main/java
           fi
+          if [ -d "resources" ] && [ ! -d "src/main/resources" ]; then
+            mkdir -p src/main
+            mv resources src/main/resources
+          fi
+          gradle build --no-daemon
 
       - name: Upload built mod JAR
         uses: actions/upload-artifact@v4
         with:
           name: indospark-1.21.11-jar
           path: |
-            **/build/libs/*.jar
-            !**/build/libs/*-sources.jar
+            build/libs/*.jar
+            !build/libs/*-sources.jar
