@@ -20,7 +20,7 @@ jobs:
         with:
           gradle-version: 9.3.0
 
-      - name: Fix folder layout and build JAR
+      - name: Fix layout, patch 1.21.11 APIs, and build JAR
         run: |
           if [ -d "java" ] && [ ! -d "src/main/java" ]; then
             mkdir -p src/main
@@ -30,6 +30,27 @@ jobs:
             mkdir -p src/main
             mv resources src/main/resources
           fi
+
+          # 1. Rename ResourceLocation -> Identifier
+          sed -i 's/net\.minecraft\.resources\.ResourceLocation/net.minecraft.resources.Identifier/g' src/main/java/com/jurassicpay/*.java
+          sed -i 's/ResourceLocation/Identifier/g' src/main/java/com/jurassicpay/*.java
+
+          # 2. Fix 2D Matrix3x2fStack calls + vector logo badge in SettingsScreen.java
+          sed -i 's/g\.blit(Identifier\.fromNamespaceAndPath(JurassicPayClient\.MOD_ID, "icon\.png"), 10, 3, 0, 0, 16, 16, 16, 16);/g.fill(10, 3, 26, 19, 0xFFF5C224); g.fill(12, 5, 24, 17, 0xFFCC2018); g.fill(10, 9, 26, 13, 0xFF0E0C0A);/g' src/main/java/com/jurassicpay/SettingsScreen.java
+          sed -i 's/g\.pose()\.pushPose();/g.pose().pushMatrix();/g' src/main/java/com/jurassicpay/SettingsScreen.java
+          sed -i 's/g\.pose()\.translate(width - 12 - font\.width(credit) \* sc, 9, 0);/g.pose().translate((float)(width - 12 - font.width(credit) * sc), 9f);/g' src/main/java/com/jurassicpay/SettingsScreen.java
+          sed -i 's/g\.pose()\.scale(sc, sc, 1f);/g.pose().scale(sc, sc);/g' src/main/java/com/jurassicpay/SettingsScreen.java
+          sed -i 's/g\.pose()\.popPose();/g.pose().popMatrix();/g' src/main/java/com/jurassicpay/SettingsScreen.java
+
+          # 3. Update HudEditorScreen.java to 1.21.11 MouseButtonEvent
+          sed -i 's/import net\.minecraft\.network\.chat\.Component;/import net.minecraft.client.input.MouseButtonEvent;\nimport net.minecraft.network.chat.Component;/' src/main/java/com/jurassicpay/HudEditorScreen.java
+          sed -i 's/public boolean mouseClicked(double mx, double my, int button) {/public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {\n        double mx = event.x(); double my = event.y();/' src/main/java/com/jurassicpay/HudEditorScreen.java
+          sed -i 's/if (super\.mouseClicked(mx, my, button)) return true;/if (super.mouseClicked(event, doubleClick)) return true;/' src/main/java/com/jurassicpay/HudEditorScreen.java
+          sed -i 's/public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {/public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {\n        double mx = event.x(); double my = event.y();/' src/main/java/com/jurassicpay/HudEditorScreen.java
+          sed -i 's/if (dragging == -1) return super\.mouseDragged(mx, my, button, dx, dy);/if (dragging == -1) return super.mouseDragged(event, dx, dy);/' src/main/java/com/jurassicpay/HudEditorScreen.java
+          sed -i 's/public boolean mouseReleased(double mx, double my, int button) {/public boolean mouseReleased(MouseButtonEvent event) {/' src/main/java/com/jurassicpay/HudEditorScreen.java
+          sed -i 's/return super\.mouseReleased(mx, my, button);/return super.mouseReleased(event);/' src/main/java/com/jurassicpay/HudEditorScreen.java
+
           gradle build --no-daemon
 
       - name: Upload built mod JAR
